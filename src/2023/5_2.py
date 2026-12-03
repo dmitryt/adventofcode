@@ -1,5 +1,4 @@
 import re
-import math
 from utils import file, array
 
 filepath = 'input/5_dev.txt'
@@ -32,11 +31,35 @@ class Mapper:
     self.target = target
     self.ranges = ranges
 
-  def get_target_value(self, value: int) -> int:
-    for r in self.ranges:
-      if value >= r[1] and value < r[1] + r[2]:
-        return r[0] + value - r[1]
-    return value
+  def convert_ranges(self, r: list, frange: list) -> list:
+    return (r[0] - frange[1] + frange[0], r[1])
+
+  def get_target_ranges(self, ranges: list) -> int:
+    result = []
+    for r in ranges:
+      diff = [r[0], r[0] + r[1]]
+      for fr in self.ranges:
+        r1, r2 = diff
+        fr1, fr2 = fr[1], fr[1] + fr[2]
+        # target interval is at the left side, it's supposed it will be covered via future ranges
+        if fr1 < r1 and fr2 < r2:
+          continue
+        # target interval is at the right side, it's supposed incoming interval will comee to the result without changes
+        elif fr1 > r1 and fr2 > r2:
+          result.append(r)
+          break
+        else:
+          i1, i2 = max(r1, fr1), min(r2, fr2)
+          result.append(self.convert_ranges((i1, i2 - i1), fr))
+
+          if i1 > r1:
+            result.append(self.convert_ranges((i1, r1 - i1), fr))
+          if i2 < r2:
+            diff = [i2, r2]
+          if i1 == r1 and i2 == r2:
+            break
+      print(r, self.ranges, "=>", result)
+    return result
 
   def __repr__(self) -> str:
     return "Mapper: " + self.source + "->" + self.target + " " + str(self.ranges)
@@ -62,6 +85,7 @@ def exec():
     mapper = maps['seed']
     ranges = [seed.range]
     while mapper is not None:
+      # print(ranges, mapper.ranges)
       ranges = mapper.get_target_ranges(ranges)
       seed.set_property(mapper.target, ranges)
       mapper = maps[mapper.target] if mapper.target in maps else None
